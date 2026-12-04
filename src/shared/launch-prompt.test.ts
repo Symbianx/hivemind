@@ -91,6 +91,20 @@ test("without project flag, join from the worktree", () => {
   assert.equal(text.includes("project=alpha"), false);
 });
 
+test("cli mode joins through the hivemind CLI and drops the MCP binding", () => {
+  const mcp = { command: "npx", args: ["tsx", "src/cli.ts", "mcp"], env: {} };
+  const cliInput = { ...base, software: "claude", cli: true, hivemindMcp: mcp };
+  const text = buildLaunchPrompt(cliInput);
+  assert.match(text, /run `hivemind join --as 'brain' --focus 'coord' --project 'alpha'`/);
+  assert.match(text, /run_in_background/);
+  assert.equal(/MCP tool join|ack_delivery with/.test(text), false);
+  const { command } = buildLaunchCommand(cliInput);
+  assert.equal(command.includes("--mcp-config"), false);
+  assert.equal(command.includes("-- '"), false);
+  assert.match(buildLaunchPrompt({ ...cliInput, role: "worker", seniority: "mid" }), /--as 'worker' --seniority 'mid'/);
+  assert.match(buildLaunchCommand({ ...cliInput, cli: false }).command, /--mcp-config/);
+});
+
 test("hive name is omitted when left blank", () => {
   const text = buildLaunchPrompt({ ...base, hiveName: "", adoptUntrusted: false });
   assert.equal(text.includes("You work only in hive"), false);

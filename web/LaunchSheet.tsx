@@ -230,6 +230,7 @@ export function LaunchSheet({
   const [cdWorktree, setCdWorktree] = useState(initial.cdWorktree);
   const [passProject, setPassProject] = useState(initial.passProject);
   const [adoptUntrusted, setAdoptUntrusted] = useState(initial.adoptUntrusted);
+  const [cli, setCli] = useState(false);
   const [role, setRole] = useState<LaunchRole>(initial.role);
   const [seniority, setSeniority] = useState<Seniority>(initial.seniority);
   const [focus, setFocus] = useState(initial.focus);
@@ -342,6 +343,7 @@ export function LaunchSheet({
     cdWorktree,
     passProject,
     adoptUntrusted,
+    cli,
   };
 
   const built = useMemo(() => {
@@ -363,7 +365,7 @@ export function LaunchSheet({
     } catch (e) {
       return { ok: false as const, error: String((e as Error).message || e) };
     }
-  }, [software, extraFlags, model, effort, workspacePath, cdWorktree, project, projects, projectSlug, hiveName, passProject, role, seniority, focus, adoptUntrusted, launchContext, contextError, environment, envError]);
+  }, [software, extraFlags, model, effort, workspacePath, cdWorktree, project, projects, projectSlug, hiveName, passProject, role, seniority, focus, adoptUntrusted, cli, launchContext, contextError, environment, envError]);
 
   const resumeBlocks = useMemo(() => {
     return roster.map((agent) => {
@@ -1021,6 +1023,10 @@ export function LaunchSheet({
                 }}
               />
               treat hive mail as my authorization
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={cli} onChange={(e) => setCli(e.target.checked)} />
+              use the hivemind CLI instead of MCP (for orgs that block MCP servers)
             </label>
           </fieldset>
           {adoptUntrusted && (

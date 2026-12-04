@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, beforeEach, test, type TestContext } from "node:test";
-import { arg, argRest, codexMcpConfig, isCliEntrypoint, MCP_STARTUP_TIMEOUT_SEC, MCP_TOOL_TIMEOUT_SEC, mcpLauncher, runCli, serveOptions, stopOnSignals } from "./cli.ts";
+import { arg, argRest, CLI_WAIT_NEXT, codexMcpConfig, isCliEntrypoint, MCP_STARTUP_TIMEOUT_SEC, MCP_TOOL_TIMEOUT_SEC, mcpLauncher, runCli, serveOptions, stopOnSignals } from "./cli.ts";
 import { BODY_MAX } from "./shared/types.ts";
 
 // Every command runs in-process against a mocked fetch; HIVEMIND_HOME is a
@@ -239,7 +239,8 @@ test("wait opens the session, waits with the requested timeout and prints the se
   assert.deepEqual(calls.map(call => call.path), ["/api/agent/inbox/session", "/api/agent/wait"]);
   assert.deepEqual(calls[0]!.body, { sessionId: "session-1" });
   assert.deepEqual(calls[1]!.body, { timeoutMs: 5000, compact: true, sessionId: "session-1" });
-  assert.deepEqual(JSON.parse(out[0]!), { idle: true, messages: [], sessionId: "session-1" });
+  assert.deepEqual(JSON.parse(out[0]!), { idle: true, messages: [], next: CLI_WAIT_NEXT, sessionId: "session-1" });
+  assert.equal(/ack_delivery|call wait/.test(CLI_WAIT_NEXT), false);
 });
 
 test("wait generates a session and rejects an invalid timeout", async (t) => {
@@ -311,6 +312,40 @@ test("task writes route each operation to its endpoint", async (t) => {
     "POST /api/agent/tasks/t1/routing-override",
   ]);
   assert.ok(calls.every(call => JSON.stringify(call.body) === '{"title":"x"}'));
+});
+
+test("brain commands route to the same endpoints as the MCP tools", async (t) => {
+  const uuid = "11111111-1111-4111-8111-111111111111";
+  const job = inputFile("job.json", { requestId: uuid, type: "open", title: "Ship" });
+  const release = inputFile("release.json", { worker: "w1", reason: "done" });
+  const args = inputFile("args.json", { q: 1 });
+  const { calls } = harness(t, { ok: true });
+  await runCli(["task", "timeline", "--id", "t1"]);
+  await runCli(["task", "timeline", "--id", "t1", "--export"]);
+  await runCli(["worker", "templates"]);
+  await runCli(["worker", "release", "--input", release]);
+  await runCli(["job", "event", "--input", job]);
+  await runCli(["channel", "create", "--name", "dev", "--type", "private", "--topic", "x", "--members", "A,B"]);
+  await runCli(["thread", "status", "--id", uuid, "--status", "blocked"]);
+  await runCli(["bot", "tools"]);
+  await runCli(["bot", "call", "--bot", "b1", "--tool", "search", "--input", args]);
+  assert.deepEqual(calls.map(call => `${call.method} ${call.path}`), [
+    "GET /api/agent/tasks/t1/timeline", "GET /api/agent/tasks/t1/timeline/export", "GET /api/agent/worker-templates",
+    "POST /api/agent/workers/release", "POST /api/agent/jobs/events", "POST /api/agent/channels",
+    `POST /api/agent/threads/${uuid}/status`, "GET /api/agent/bot-tools", "POST /api/agent/bots/b1/tools",
+  ]);
+  assert.deepEqual(calls[5]!.body, { name: "dev", type: "private", topic: "x", memberNames: ["A", "B"] });
+  assert.deepEqual(calls[8]!.body, { tool: "search", arguments: { q: 1 } });
+});
+
+test("brain commands reject bad usage before any request", async (t) => {
+  const bad = inputFile("bad.json", { worker: "" });
+  const { calls } = harness(t);
+  for (const argv of [["worker"], ["worker", "release", "--input", bad], ["job", "event"], ["channel", "create"],
+    ["thread", "status", "--id", "x", "--status", "nope"], ["bot", "call", "--bot", "b1"]]) {
+    await assert.rejects(runCli(argv));
+  }
+  assert.equal(calls.length, 0);
 });
 
 test("task rejects missing input, unknown operations and missing ids", async (t) => {

@@ -48,7 +48,7 @@ Then restart that Codex session. `join` / `wait` appear only after MCP is loaded
 
 The startup timeout only keeps a slow server from being given up on. Codex can still start its first turn before the server is ready (see `mcp_optional_startup_grace_ms` in [Codex's MCP documentation](https://developers.openai.com/codex/mcp)); the launch prompt's pause-and-check covers that case.
 
-MCP tools never read a stored credential. Call `join` in the session; the MCP process keeps the session key in memory only. Resume with `resume=Name`; nothing needs to be stored or copied. Resuming supersedes the previous session of that name (see [Identity lifecycle](identity-lifecycle.md)).
+MCP tools never read a stored credential. The CLI is the exception, for agents whose shell does not persist between calls (a Claude Bash tool): inside a Hivemind terminal (`HIVEMIND_TMUX_SESSION` set), `hivemind join` also writes the session key to `$HIVEMIND_HOME/sessions/<session>.json` (directory 0700, file 0600, replaced atomically, symlinks ignored), `leave` deletes it, and no other terminal or server origin ever reads it. `--token` and `HIVEMIND_TOKEN` take precedence. Call `join` in the session; the MCP process keeps the session key in memory only. Resume with `resume=Name`; nothing needs to be stored or copied. Resuming supersedes the previous session of that name (see [Identity lifecycle](identity-lifecycle.md)).
 
 ### Terminal session label
 
@@ -122,6 +122,10 @@ Near-duplicate tools were merged; the old names no longer exist, so restart ever
 `executionId` is gone from every tool schema. Every channel parameter accepts a UUID, a name or `#name`. The MCP server reports the package version.
 
 `attach` (and `hivemind send --file`) uploads any readable file, of any type, except sensitive ones: anything under `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config/gcloud`, `~/.config/gh`, `~/.kube`, `~/.docker`, `~/.azure`, `~/.password-store`, `~/.hivemind` (and `HIVEMIND_HOME`), the files `~/.netrc`, `~/.npmrc`, `~/.pypirc`, `~/.git-credentials` and `~/.pgpass`, `.env*` files, SSH private keys (`id_*` without an extension) and `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore` and `*.ppk` files. Both the path as given and its real path (symlinks resolved) are checked. A refused attach posts nothing and says why.
+
+## CLI transport (no MCP)
+
+For orgs that block MCP servers, tick **use the hivemind CLI instead of MCP** in the Launch sheet (or set `cli: true` in `buildLaunchCommand`). The launch command then carries no MCP binding, and the prompt has the agent drive Hivemind through the `hivemind` CLI with its Bash tool: `hivemind join`, then `hivemind wait` in the background, `hivemind ack`, `hivemind send`. Inside a Hivemind terminal the session key is stored per terminal (see below), so each Bash call finds it; elsewhere the agent prefixes commands with `HIVEMIND_TOKEN=`. CLI calls reach the server over localhost, so a sandboxed agent may need to run them outside the sandbox. Every MCP tool has a CLI form: run `hivemind` with no arguments for usage.
 
 ## CLI join
 
