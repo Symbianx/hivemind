@@ -101,6 +101,9 @@ test("cli mode joins through the hivemind CLI and drops the MCP binding", () => 
   const { command } = buildLaunchCommand(cliInput);
   assert.equal(command.includes("--mcp-config"), false);
   assert.equal(command.includes("-- '"), false);
+  assert.match(command, /--append-system-prompt 'Hivemind rules, always in force: .*--thread ROOT_ID.*hivemind agents/);
+  assert.match(buildLaunchCommand({ ...cliInput, role: "worker", seniority: "mid" }).command, /progress|what you are doing/);
+  assert.equal(buildLaunchCommand({ ...cliInput, software: "codex" }).command.includes("--append-system-prompt"), false);
   assert.match(buildLaunchPrompt({ ...cliInput, role: "worker", seniority: "mid" }), /--as 'worker' --seniority 'mid'/);
   assert.match(buildLaunchCommand({ ...cliInput, cli: false }).command, /--mcp-config/);
 });

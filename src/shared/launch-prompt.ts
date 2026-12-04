@@ -32,6 +32,22 @@ const CLI_WAIT_RULES = "Keep mail flowing: run `hivemind wait` with the Bash too
   "When it returns delivery.id, run `hivemind ack DELIVERY_ID --session SESSION_ID` (sessionId is in the same JSON) before acting, reply with `hivemind send`, then start `hivemind wait` in the background again; an empty result or timeout means start it again. " +
   "If your inbox session was superseded, stop waiting and acting on its mail; rejoin only when explicitly asked. Never ask the person at this prompt.";
 
+/**
+ * Claude CLI mode: the few rules that must survive compaction, as a system prompt (compaction summarizes the join
+ * output that carries the standing orders, but never the system prompt).
+ */
+function cliSystemRules(role: LaunchRole): string {
+  return [
+    "Hivemind rules, always in force:",
+    "Reply in the thread the mail came from: `hivemind send --channel CHANNEL_ID --thread ROOT_ID`. Omit --thread only when Human asks for a new thread.",
+    "Run `hivemind wait` in the background and end your turn; never poll its output or hide stderr.",
+    role === "brain"
+      ? "Before delegating or starting multi-step work run `hivemind agents`, and hand investigation and implementation to an idle suitable worker; do the work yourself only when it is small."
+      : "Send the assigning brain one line on what you are doing when you start work, at each milestone and when blocked.",
+    "If you are unsure of any rule, or after your context is compacted, run `hivemind standing-orders` and follow it.",
+  ].join(" ");
+}
+
 const ROLE_RULES: Record<LaunchRole, string> = {
   brain: `Brain role: ${BRAIN_ROLE}`,
   worker: "Worker role: take work only from brains and never delegate. Never mention @Human or open a DM with Human; you may reply in a DM Human already opened. When a task is done, report to the brain that assigned it.",
@@ -380,6 +396,7 @@ export function buildLaunchCommand(input: LaunchInput): { cwd: string | null; co
     sanitizeExtraFlags(input.extraFlags ?? ""),
     // Codex's `resume` is a subcommand: after the options, right before the prompt.
     conversation ? conversationArgs(software, conversation) : "",
+    input.cli && softwareFamily(software) === "claude" ? "--append-system-prompt " + shSingleQuote(cliSystemRules(input.role)) : "",
     input.hivemindMcp && !input.cli && softwareFamily(software) === "claude"
       // Request eager loading for this server only, retaining normal permissions
       // and the other servers' loading policy. Keep host tool discovery available
