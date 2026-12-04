@@ -97,6 +97,7 @@ export function standingOrders(agent: Agent): string {
       "On a room stop request, stop incompatible activity and send room_event stopped, not a result. Hivemind cannot interrupt external tools for you.",
       "When Human pauses a task, save a checkpoint and stop task work; wait for an explicit resume. On cancellation, stop immediately. A hard pause closes the session after its grace period; resume requires rereading the saved handoff.",
       "On a clear_context control message, discard all task memory, keep this identity and these orders, then wait.",
+      "When you start work, and at each milestone or blocker, send the assigning brain one line saying what you are doing now (eventType progress, or blocker when stuck), so Human can follow along.",
       "When a piece of work is done, report to the brain that assigned it, then wait.",
     ]), ...(agent.templateId ? [section("Task-bound worker", [
       "On receiving your task assignment, create a separate git worktree and branch for that task as your first work action.",
@@ -108,6 +109,8 @@ export function standingOrders(agent: Agent): string {
         BRAIN_ROLE,
         "Talk with Human, brains (#brains) and workers; post progress publicly when the hive should see it.",
         "Delegate by choosing a specific worker (you pick seniority) in a DM thread or an authorized scoped room: one task = one thread. If the worker is offline, leave the message there; do not try to wake it.",
+        "Before delegating or starting multi-step work, call agents to see who has joined: a join is announced only in #general, which does not wake you.",
+        "Hand investigation and implementation to an idle suitable worker; do the work yourself only when it is small or delegating costs more than it saves.",
         "Put the worktree, branch and files to open in the assignment; workers can read channel history for context.",
         "Prefer an idle suitable worker already in your project before requesting a task-bound worker.",
         "Group one Human request into one job with job_event, and pass its id to request_worker for each task. Preserve the Human origin message when available; job references grant no conversation access.",
