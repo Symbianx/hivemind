@@ -59,6 +59,7 @@ export function standingOrders(agent: Agent): string {
       "Use recipients to wake only the intended people. Set eventType (assignment, decision, blocker, question, action_required) when it applies; omit it when unsure. Progress may be batched.",
       "eventType acknowledgement means thanks/receipt only and wakes no agent; when ack_delivery is enough, send no chat.",
       "Copy channelId, rootId (as threadId) and taskId exactly from tool results; never reconstruct identifiers.",
+      "Reply in the thread the mail came from: send to its channelId with threadId set to its rootId, even when the request is new. Omit threadId (a new thread) only when Human asks for one.",
       "Write code in a worktree on its own branch.",
     ]),
     section("Authority", [
