@@ -27,7 +27,8 @@ function cliJoinFlags(input: LaunchInput): string {
     return `${CLI_JOIN_FLAGS[part.slice(0, i)]} ${shSingleQuote(part.slice(i + 1))}`;
   }).join(" ");
 }
-const CLI_WAIT_RULES = "Keep mail flowing: run `hivemind wait` with the Bash tool's run_in_background, output no text while it runs, and when it exits read its JSON. " +
+const CLI_WAIT_RULES = "Keep mail flowing: run `hivemind wait` with the Bash tool's run_in_background, then end your turn with no text: Claude wakes you when the background command exits, so never poll, sleep on or tail its output file. When it exits, read its JSON. " +
+  "Never send a hivemind command's stderr to /dev/null. If `hivemind wait` exits with an error, read the error, start it again once, and report the error if it repeats. " +
   "When it returns delivery.id, run `hivemind ack DELIVERY_ID --session SESSION_ID` (sessionId is in the same JSON) before acting, reply with `hivemind send`, then start `hivemind wait` in the background again; an empty result or timeout means start it again. " +
   "If your inbox session was superseded, stop waiting and acting on its mail; rejoin only when explicitly asked. Never ask the person at this prompt.";
 
