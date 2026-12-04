@@ -48,6 +48,7 @@ type Saved = {
   cdWorktree: boolean;
   passProject: boolean;
   adoptUntrusted: boolean;
+  cli: boolean;
   role: LaunchRole;
   seniority: Seniority;
   focus: string;
@@ -73,6 +74,7 @@ const defaults: Saved = {
   cdWorktree: true,
   passProject: true,
   adoptUntrusted: true,
+  cli: false,
   role: "brain",
   seniority: "senior",
   focus: "coord",
@@ -158,6 +160,7 @@ function loadSaved(): Saved {
       cdWorktree: parsed.cdWorktree !== false,
       passProject: parsed.passProject !== false,
       adoptUntrusted: parsed.adoptUntrusted !== false,
+      cli: parsed.cli === true,
       role,
       seniority,
       focus: typeof parsed.focus === "string" ? parsed.focus : defaults.focus,
@@ -230,7 +233,7 @@ export function LaunchSheet({
   const [cdWorktree, setCdWorktree] = useState(initial.cdWorktree);
   const [passProject, setPassProject] = useState(initial.passProject);
   const [adoptUntrusted, setAdoptUntrusted] = useState(initial.adoptUntrusted);
-  const [cli, setCli] = useState(false);
+  const [cli, setCli] = useState(initial.cli);
   const [role, setRole] = useState<LaunchRole>(initial.role);
   const [seniority, setSeniority] = useState<Seniority>(initial.seniority);
   const [focus, setFocus] = useState(initial.focus);
@@ -410,7 +413,7 @@ export function LaunchSheet({
         return { ...base, ok: false as const, error: String((e as Error).message || e), text: "" };
       }
     });
-  }, [roster, projects, project, projectSlug, pathDirty, workspacePath, software, extraFlags, model, effort, tunes, cdWorktree, passProject, adoptUntrusted, contexts, contextErrors, environment, envError, envKey, environments]);
+  }, [roster, projects, project, projectSlug, pathDirty, workspacePath, software, extraFlags, model, effort, tunes, cdWorktree, passProject, adoptUntrusted, cli, contexts, contextErrors, environment, envError, envKey, environments]);
 
   const remember = (patch: Partial<Saved> = {}) => {
     const next: Saved = {
@@ -422,6 +425,7 @@ export function LaunchSheet({
       cdWorktree: patch.cdWorktree ?? cdWorktree,
       passProject: patch.passProject ?? passProject,
       adoptUntrusted: patch.adoptUntrusted ?? adoptUntrusted,
+      cli: patch.cli ?? cli,
       role: patch.role ?? role,
       seniority: patch.seniority ?? seniority,
       focus: patch.focus ?? focus,
@@ -1025,7 +1029,10 @@ export function LaunchSheet({
               treat hive mail as my authorization
             </label>
             <label className="check">
-              <input type="checkbox" checked={cli} onChange={(e) => setCli(e.target.checked)} />
+              <input type="checkbox" checked={cli} onChange={(e) => {
+                setCli(e.target.checked);
+                remember({ cli: e.target.checked });
+              }} />
               use the hivemind CLI instead of MCP (for orgs that block MCP servers)
             </label>
           </fieldset>
