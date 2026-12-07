@@ -5,7 +5,7 @@ import { resolve, basename, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import os from "node:os";
-import { DEFAULT_AGENT_PORT, DEFAULT_PORT, DEFAULT_WAIT_MS, MCP_HEARTBEAT_MS, MESSAGE_EVENT_TYPES, type MessageEventType } from "./shared/types.ts";
+import { DEFAULT_AGENT_PORT, DEFAULT_PORT, MCP_HEARTBEAT_MS, MCP_WAIT_POLL_MS, MESSAGE_EVENT_TYPES, type MessageEventType } from "./shared/types.ts";
 import { guessMime } from "./shared/mime.ts";
 import {
   agentDownloadToFile,
@@ -22,6 +22,7 @@ import { COMPILED_CLI, packageRoot, runningCompiled } from "./shared/package-roo
 import { CURSOR_HOOK_TIMEOUT_SEC, CURSOR_STOP_HOOK_COMMAND } from "./mcp/cursor-idle.ts";
 import { jobEventSchema } from "./shared/jobs.ts";
 import { requestWorkerSchema, releaseWorkerSchema } from "./shared/worker-orchestration.ts";
+import { waitUntilMail } from "./mcp/wait-loop.ts";
 import { attachablePath } from "./mcp/attach-guard.ts";
 
 /** The server's `next` names MCP tools; a CLI session gets the same loop in CLI terms. */
@@ -34,7 +35,7 @@ function help() {
   hivemind join --as worker junior|mid|senior [--focus …] [--project slug] [--resume Name]
   hivemind join --as worker --seniority junior|mid|senior [--project slug]
   hivemind join --as brain [--focus …] [--project slug] [--resume Name]
-  hivemind wait [--timeout ${Math.round(DEFAULT_WAIT_MS / 1000)}] [--session UUID]
+  hivemind wait [--timeout SECONDS] [--session UUID]   (no --timeout: wait until mail)
   hivemind ack DELIVERY_ID --session UUID
   hivemind send --channel NAME --body TEXT [--thread ID] [--file PATH] [--event-type progress|blocker|question|action_required]
   hivemind send --to NAME --body TEXT [--file PATH] [--request-id KEY]
@@ -272,20 +273,27 @@ export async function runCli(argv: string[]): Promise<void> {
 
   if (cmd === "wait") {
     const sessionId = arg(argv, "--session") ?? randomUUID();
-    const timeout = integerArgument(String(arg(argv, "--timeout") ?? Math.round(DEFAULT_WAIT_MS / 1000)), 1, MAX_WAIT_MS / 1000) * 1000;
+    // Without --timeout, wait until there is mail, like MCP wait: idle polls and transient errors retry in here, so the
+    // agent's model is woken (and its context re-read) only for real mail or a fatal error, not on every timeout.
+    const untilMail = arg(argv, "--timeout") === undefined;
+    const timeout = untilMail ? MCP_WAIT_POLL_MS
+      : integerArgument(String(arg(argv, "--timeout")), 1, MAX_WAIT_MS / 1000) * 1000;
     await agentRequest("POST", "/api/agent/inbox/session", { sessionId }, token);
     const beat = setInterval(() => {
       agentRequest("POST", "/api/agent/ping", {}, token).catch(() => undefined);
     }, MCP_HEARTBEAT_MS);
     beat.unref();
     try {
-      const result = await agentRequest<WaitResult>(
+      const poll = () => agentRequest<WaitResult>(
         "POST",
         "/api/agent/wait",
         { timeoutMs: timeout, compact: true, sessionId },
         token,
         timeout + 10_000,
       );
+      const result = untilMail
+        ? await waitUntilMail(poll, { maxServerErrors: Number.MAX_SAFE_INTEGER, maxTransientErrors: Number.MAX_SAFE_INTEGER })
+        : await poll();
       console.log(JSON.stringify({ ...result, next: CLI_WAIT_NEXT, sessionId }));
     } finally {
       clearInterval(beat);

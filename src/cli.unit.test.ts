@@ -244,8 +244,12 @@ test("wait opens the session, waits with the requested timeout and prints the se
 });
 
 test("wait generates a session and rejects an invalid timeout", async (t) => {
-  const { calls, out } = harness(t, { ok: true }, { idle: true });
+  const { calls, out } = harness(t, { ok: true }, { idle: true }, { idle: true }, { idle: false, mail: [{ messageId: "m1" }] });
   await runCli(["wait"]);
+  // idle polls are retried inside the command: three polls, one printed result
+  assert.equal(calls.filter(call => call.path === "/api/agent/wait").length, 3);
+  assert.equal(out.length, 1);
+  assert.deepEqual((calls[1]!.body as { timeoutMs: number }).timeoutMs, 20_000);
   const sessionId = (calls[0]!.body as { sessionId: string }).sessionId;
   assert.match(sessionId, /^[0-9a-f-]{36}$/);
   assert.equal(JSON.parse(out[0]!).sessionId, sessionId);
